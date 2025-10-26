@@ -1,59 +1,82 @@
 ﻿using System.Collections.Concurrent;
 using System.Net.WebSockets;
 using System.Text;
+using StackExchange.Redis;
 
 namespace GameLobby.Services
 {
     public class WebSocketService
     {
-        private readonly ConcurrentDictionary<Guid, WebSocket> _sockets = new ConcurrentDictionary<Guid, WebSocket>();
+        private readonly ConcurrentDictionary<Guid, WebSocket> _sockets = new();
+        private readonly IConnectionMultiplexer _redis;
+        private const string PlayerCountChannel = "player_count_updates";
+
+        public WebSocketService(IConnectionMultiplexer redis)
+        {
+            _redis = redis;
+        }
+
+        public async Task InitializeAsync()
+        {
+            var subscriber = _redis.GetSubscriber();
+            await subscriber.SubscribeAsync(PlayerCountChannel, async (channel, message) =>
+            {
+                await BroadcastPlayerCountAsync(long.Parse(message), publishToRedis: false);
+            });
+        }
 
         public async Task HandleWebSocketAsync(WebSocket webSocket, Func<Task<long>> getTotalPlayers)
         {
-            var socketId = Guid.NewGuid();
-            _sockets.TryAdd(socketId, webSocket);
+            var id = Guid.NewGuid();
+            _sockets.TryAdd(id, webSocket);
 
             try
             {
-                // Send initial player count
-                var initialCount = await getTotalPlayers();
-                await SendMessageAsync(webSocket, $"Total players: {initialCount}");
+                var count = await getTotalPlayers();
+                await SendMessageAsync(webSocket, $"Total players: {count}");
 
-                // Keep the WebSocket open
                 var buffer = new byte[1024 * 4];
                 while (webSocket.State == WebSocketState.Open)
                 {
-                    var result = await webSocket.ReceiveAsync(new ArraySegment<byte>(buffer), CancellationToken.None);
+                    var result = await webSocket.ReceiveAsync(buffer, CancellationToken.None);
                     if (result.MessageType == WebSocketMessageType.Close)
-                    {
-                        await webSocket.CloseAsync(WebSocketCloseStatus.NormalClosure, "Closed by client", CancellationToken.None);
-                        _sockets.TryRemove(socketId, out _);
                         break;
-                    }
                 }
             }
-            catch (Exception)
+            finally
             {
-                _sockets.TryRemove(socketId, out _);
+                _sockets.TryRemove(id, out _);
+                if (webSocket.State != WebSocketState.Closed)
+                    await webSocket.CloseAsync(WebSocketCloseStatus.NormalClosure, "Closed", CancellationToken.None);
             }
         }
 
-        public async Task BroadcastPlayerCountAsync(long totalPlayers)
+        public async Task BroadcastPlayerCountAsync(long totalPlayers, bool publishToRedis = true)
         {
+            if (publishToRedis)
+            {
+                var subscriber = _redis.GetSubscriber();
+                await subscriber.PublishAsync(PlayerCountChannel, totalPlayers);
+            }
+
             var message = $"Total players: {totalPlayers}";
-            var tasks = _sockets.Values
-                .Where(ws => ws.State == WebSocketState.Open)
-                .Select(ws => SendMessageAsync(ws, message));
+            var tasks = new List<Task>();
+
+            foreach (var (id, ws) in _sockets)
+            {
+                if (ws.State == WebSocketState.Open)
+                    tasks.Add(SendMessageAsync(ws, message));
+                else
+                    _sockets.TryRemove(id, out _);
+            }
+
             await Task.WhenAll(tasks);
         }
 
-        private async Task SendMessageAsync(WebSocket webSocket, string message)
+        private static async Task SendMessageAsync(WebSocket socket, string message)
         {
-            if (webSocket.State == WebSocketState.Open)
-            {
-                var bytes = Encoding.UTF8.GetBytes(message);
-                await webSocket.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, CancellationToken.None);
-            }
+            var bytes = Encoding.UTF8.GetBytes(message);
+            await socket.SendAsync(bytes, WebSocketMessageType.Text, true, CancellationToken.None);
         }
     }
 }

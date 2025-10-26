@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Player Count Monitor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background-color: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            max-width: 500px;
+            width: 100%;
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .image-container {
+            width: 150px;
+            height: 150px;
+            margin: 0 auto 25px;
+            border-radius: 50%;
+            overflow: hidden;
+        }
+
+        .image-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        h1 {
+            color: white;
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .subtitle {
+            color: rgba(255, 255, 255, 0.8);
+            font-size: 1.1rem;
+            margin-bottom: 30px;
+        }
+
+        .player-count-container {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 15px;
+            padding: 20px;
+            margin: 20px 0;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .player-count-label {
+            color: rgba(255, 255, 255, 0.8);
+            font-size: 1.2rem;
+            margin-bottom: 10px;
+        }
+
+        #playerCount {
+            font-size: 3.5rem;
+            font-weight: bold;
+            color: #fdbb2d;
+            text-shadow: 0 0 10px rgba(253, 187, 45, 0.5);
+            transition: all 0.3s ease;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+
+        .status-connected {
+            background-color: #4CAF50;
+            box-shadow: 0 0 8px #4CAF50;
+        }
+
+        .status-disconnected {
+            background-color: #f44336;
+            box-shadow: 0 0 8px #f44336;
+        }
+
+        .status-error {
+            background-color: #ff9800;
+            box-shadow: 0 0 8px #ff9800;
+        }
+
+        .status-connecting {
+            background-color: #2196F3;
+            box-shadow: 0 0 8px #2196F3;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.5;
+            }
+
+            100% {
+                opacity: 1;
+            }
+        }
+
+        .footer {
+            margin-top: 30px;
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="image-container">
+            <!-- Replace with your own image URL -->
+            <img src="https://www.incytel.com/static/public/images/logo_bottom.png" alt="Game Logo">
+        </div>
+
+        <h1>Incytel Lobby</h1>
+        <p class="subtitle">Real-time player statistics</p>
+
+        <div class="player-count-container">
+            <div class="player-count-label">
+                <span class="status-indicator status-connecting"></span>
+                Current Players Online
+            </div>
+            <div id="playerCount">Connecting...</div>
+        </div>
+
+        <p class="footer">Monitoring server player count in real-time</p>
+    </div>
+
+    <script>
+        const playerCountElement = document.getElementById('playerCount');
+        const statusIndicator = document.querySelector('.status-indicator');
+
+        const ws = new WebSocket('ws://localhost:5030/ws/player-count');
+
+        ws.onopen = function () {
+            statusIndicator.className = 'status-indicator status-connected';
+        };
+
+        ws.onmessage = function (event) {
+            playerCountElement.textContent = event.data;
+        };
+
+        ws.onclose = function () {
+            statusIndicator.className = 'status-indicator status-disconnected';
+            playerCountElement.textContent = 'Disconnected';
+        };
+
+        ws.onerror = function () {
+            statusIndicator.className = 'status-indicator status-error';
+            playerCountElement.textContent = 'Connection Error';
+        };
+
+    </script>
+</body>
+
+</html>

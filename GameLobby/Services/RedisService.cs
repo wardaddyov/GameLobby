@@ -8,8 +8,6 @@ namespace GameLobby.Services
     public class RedisService
     {
         private readonly IConnectionMultiplexer _redis;
-        private const string LobbiesKey = "lobbies";
-        private const string PlayersKey = "players";
         private const string TotalPlayersKey = "total_players";
 
         public RedisService(IConnectionMultiplexer redis)

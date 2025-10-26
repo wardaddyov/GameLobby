@@ -1,0 +1,38 @@
+﻿version: "3.9"
+
+services:
+  gamelobby:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: gamelobby
+    depends_on:
+      - redis
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - Redis=redis:6379
+      # add other environment variables your app needs here
+    ports:
+      - "8080:8080"
+      - "8081:8081"
+    networks:
+      - gamelobby-net
+
+  redis:
+    image: redis
+    container_name: redis
+    restart: always
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    networks:
+      - gamelobby-net
+
+networks:
+  gamelobby-net:
+    driver: bridge
+
+volumes:
+  redis_data:

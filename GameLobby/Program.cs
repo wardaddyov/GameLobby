@@ -13,7 +13,7 @@ builder.Services.AddOpenApi();
 // Configure Redis
 builder.Services.AddSingleton<IConnectionMultiplexer>(sp =>
 {
-    var configuration = builder.Configuration.GetConnectionString("Redis") ?? "localhost:6379";
+    var configuration = Environment.GetEnvironmentVariable("Redis") ?? builder.Configuration.GetConnectionString("Redis") ?? "localhost:6379";
     return ConnectionMultiplexer.Connect(configuration);
 });
 
